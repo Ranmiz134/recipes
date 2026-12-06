@@ -306,7 +306,7 @@ function textFallback(doc){
 }
 async function fetchPage(url,st){
  const ps=['https://api.allorigins.win/raw?url=','https://api.codetabs.com/v1/proxy?quest=','https://thingproxy.freeboard.io/fetch/'];
- for(let i=0;i<ps.length;i++){try{st('טוען את הדף… ('+(i+1)+'/'+ps.length+')');const ac=new AbortController();const to=setTimeout(()=>ac.abort(),25000);const r=await fetch(ps[i]+(i===1?url:encodeURIComponent(url)),{signal:ac.signal});clearTimeout(to);if(r.ok){const t=await r.text();if(t.length>2000)return t}}catch{}}
+ for(let i=0;i<ps.length;i++){try{st('טוען את הדף… ('+(i+1)+'/'+ps.length+')');const ac=new AbortController();const to=setTimeout(()=>ac.abort(),i===0?45000:30000);const r=await fetch(ps[i]+(i===1?url:encodeURIComponent(url)),{signal:ac.signal});clearTimeout(to);if(r.ok){const t=await r.text();if(t.length>2000)return t}}catch{}}
  return null}
 async function importLink(url){
  const st=m=>{const e=document.querySelector('#ist');if(e)e.textContent=m;else toast(m)};
