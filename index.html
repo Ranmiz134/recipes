@@ -119,6 +119,7 @@ const esc=s=>(s??'').toString().replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>
 let recipes=[],shop=[],plan=[],weekOff=0,cook=null,tab='list',view=null,filter='הכל',q='';
 const UNITS=['','גרם','ק"ג','מ"ל','ליטר','כוס','כף','כפית','יח\'','חבילה','קורט'];
 function toast(t){const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),1800)}
+const ul=r=>r.label||'מנות';const stp=r=>(r.servings||1)<=1?0.5:1;
 const real=r=>(r.ings||[]).filter(i=>!i.hdr);
 // ---------- quantities ----------
 function fmt(n){if(n===''||n==null||isNaN(n))return '';n=Math.round(n*100)/100;const fr={0.25:'¼',0.5:'½',0.75:'¾',0.33:'⅓',0.67:'⅔'};const w=Math.floor(n),f=Math.round((n-w)*100)/100;if(f&&fr[f])return (w?w+' ':'')+fr[f];return String(n)}
@@ -156,14 +157,14 @@ function showR(id){
  const k=r._k/(r.servings||1);
  $('#app').innerHTML=`${r.photo?`<img class="hero" src="${r.photo}">`:''}<h2>${esc(r.name)}</h2>
  <div>${(r.tags||[]).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}${r.time?`<span class="tag">⏱ ${esc(r.time)}</span>`:''}</div>
- <div class="sec"><div class="row" style="justify-content:space-between"><h3>מצרכים</h3><div class="scale"><button id="mi">−</button><span>${r._k} מנות</span><button id="pl">+</button></div></div>
+ <div class="sec"><div class="row" style="justify-content:space-between"><h3>מצרכים</h3><div class="scale"><button id="mi">−</button><span>${fmt(r._k)} ${esc(ul(r))}</span><button id="pl">+</button></div></div>
  ${(r.ings||[]).map(i=>i.hdr?`<div style="margin:12px 0 2px;font-weight:700;color:var(--o)">${esc(i.name)}</div>`:`<div class="ing"><span>${esc(i.name)}</span><b>${fmt(i.qty===''?'':i.qty*k)} ${esc(i.unit||'')}</b></div>`).join('')||'<div class="empty">אין מצרכים</div>'}
  <div class="row" style="margin-top:12px"><button class="btn g" id="addS" style="flex:1">🛒 הוסף לרשימת קניות</button></div></div>
  ${r.steps?`<div class="sec"><h3>אופן הכנה</h3><ol>${r.steps.split('\n').filter(x=>x.trim()).map(s=>`<li>${esc(s.replace(/^\d+[.)]\s*/,''))}</li>`).join('')}</ol></div>`:''}
  ${r.notes?`<div class="sec"><h3>הערות</h3>${esc(r.notes)}</div>`:''}
  <div class="row" style="margin-bottom:10px"><button class="btn g" id="ck" style="flex:1">👩‍🍳 מצב בישול</button><button class="btn s" id="pn">📅 לתכנון</button></div>
  <div class="row"><button class="btn s" id="shr" style="flex:1">📤 שתף מתכון</button><button class="btn r" id="dl">🗑 מחק</button></div>`;
- $('#mi').onclick=()=>{r._k=Math.max(1,r._k-1);showR(id)};$('#pl').onclick=()=>{r._k++;showR(id)};
+ $('#mi').onclick=()=>{r._k=Math.max(stp(r),r._k-stp(r));showR(id)};$('#pl').onclick=()=>{r._k+=stp(r);showR(id)};
  $('#addS').onclick=async()=>{for(const i of real(r))await addShop(i.name,i.qty===''?'':i.qty*k,i.unit,r.name);toast('נוסף לרשימת הקניות');shop=await all('shop');render()};
  $('#ck').onclick=()=>{cook={id,i:0,tab:'steps',k};cookV();wake()};
  $('#pn').onclick=()=>pickDay(id,r._k);
@@ -183,14 +184,14 @@ function editR(id,draft){
  const draw=()=>{
  $('#app').innerHTML=`<label>שם המתכון</label><input id="nm" value="${esc(d.name)}">
  <label>תמונה</label><div class="photoBox">${d.photo?`<img src="${d.photo}">`:''}<label class="btn s" style="margin:0">📷 ${d.photo?'החלפה':'הוספת תמונה'}<input id="ph" type="file" accept="image/*" style="display:none"></label>${d.photo?'<button class="btn r" id="rp">הסר</button>':''}</div>
- <div class="row"><div style="flex:1"><label>מנות</label><input id="sv" type="number" min="1" value="${d.servings}"></div><div style="flex:1"><label>זמן הכנה</label><input id="tm" value="${esc(d.time)}" placeholder="למשל 45 דק'"></div></div>
+ <div class="row"><div style="flex:1"><label>מנות</label><input id="sv" type="number" min="0.5" step="0.5" value="${d.servings}"></div><div style="flex:1.4"><label>שם היחידה (אופציונלי)</label><input id="lb" value="${esc(d.label||'')}" placeholder="מנות"></div><div style="flex:1"><label>זמן הכנה</label><input id="tm" value="${esc(d.time)}" placeholder="למשל 45 דק'"></div></div>
  <label>תגיות (מופרדות בפסיק)</label><input id="tg" value="${esc((d.tags||[]).join(', '))}" placeholder="ארוחת ערב, פסטה, צמחוני">
  <label>מצרכים (שם · כמות · יחידה)</label><div id="il">${d.ings.map((i,n)=>i.hdr?`<div class="ie" style="grid-template-columns:1fr auto"><input data-n="${n}" data-k="name" value="${esc(i.name)}" placeholder="כותרת קבוצה" style="background:var(--o2);font-weight:700"><button data-x="${n}">✕</button></div>`:`<div class="ie"><input data-n="${n}" data-k="name" value="${esc(i.name)}" placeholder="מצרך"><input data-n="${n}" data-k="qty" inputmode="decimal" value="${fmt(i.qty)}" placeholder="כמות"><select data-n="${n}" data-k="unit">${[...new Set([...UNITS,i.unit||''])].map(u=>`<option ${u===(i.unit||'')?'selected':''}>${esc(u)}</option>`).join('')}</select><button data-x="${n}">✕</button></div>`).join('')}</div>
  <div class="row" style="margin-top:6px"><button class="btn s" id="ai">＋ מצרך</button><button class="btn s" id="hd">＋ כותרת</button><button class="btn s" id="bulk">📋 הדבק רשימה</button></div>
  <label>אופן הכנה (שורה לכל שלב)</label><textarea id="st" style="min-height:140px">${esc(d.steps)}</textarea>
  <label>הערות</label><textarea id="nt">${esc(d.notes)}</textarea>
  <div class="row" style="margin-top:16px"><button class="btn" id="sv2" style="flex:1">💾 שמור</button><button class="btn s" id="cn">ביטול</button></div>`;
- const sync=()=>{d.name=$('#nm').value;d.servings=+$('#sv').value||1;d.time=$('#tm').value;d.tags=$('#tg').value.split(',').map(s=>s.trim()).filter(Boolean);d.steps=$('#st').value;d.notes=$('#nt').value};
+ const sync=()=>{d.name=$('#nm').value;d.servings=+$('#sv').value||1;d.label=$('#lb').value.trim();d.time=$('#tm').value;d.tags=$('#tg').value.split(',').map(s=>s.trim()).filter(Boolean);d.steps=$('#st').value;d.notes=$('#nt').value};
  document.querySelectorAll('#il [data-k]').forEach(e=>e.onchange=()=>{const i=d.ings[e.dataset.n];i[e.dataset.k]=e.dataset.k==='qty'?pq(e.value):e.value});
  document.querySelectorAll('#il [data-x]').forEach(e=>e.onclick=()=>{sync();d.ings.splice(e.dataset.x,1);draw()});
  $('#ai').onclick=()=>{sync();d.ings.push({name:'',qty:'',unit:''});draw()};
@@ -217,7 +218,7 @@ function shopV(){
 function moreV(){
  setHead('⚙️ עוד',false,null);
  $('#app').innerHTML=`<div class="sec"><h3>גיבוי</h3><p style="color:var(--mu);font-size:14px;line-height:1.5">המתכונים נשמרים על המכשיר הזה בלבד. כדי להעביר למכשיר אחר או לגבות, ייצא קובץ וייבא אותו שם.</p><div class="row"><button class="btn s" id="ex" style="flex:1">⬇️ ייצוא</button><label class="btn s" style="margin:0;flex:1;text-align:center">⬆️ ייבוא<input id="im" type="file" accept=".json" style="display:none"></label></div></div>
- <div class="sec"><h3>${recipes.length} מתכונים · ${shop.length} פריטים ברשימה</h3><div style="color:var(--mu);font-size:13px">גרסה 2026-12-06.2</div></div>`;
+ <div class="sec"><h3>${recipes.length} מתכונים · ${shop.length} פריטים ברשימה</h3><div style="color:var(--mu);font-size:13px">גרסה 2026-12-06.3</div></div>`;
  $('#ex').onclick=()=>{const b=new Blob([JSON.stringify({recipes,shop,plan})],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='recipes-backup.json';a.click()};
  $('#im').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());for(const r of j.recipes||[])await put('recipes',r);for(const s of j.shop||[])await put('shop',s);for(const p of j.plan||[])await put('plan',p);recipes=await all('recipes');shop=await all('shop');plan=await all('plan');toast('יובא');render()}catch{toast('קובץ לא תקין')}};
 }
@@ -236,7 +237,7 @@ function planV(){
  const days=[0,1,2,3,4,5,6].map(i=>{const d=new Date(ws);d.setDate(d.getDate()+i);return{i,d,s:ymd(d)}});
  const wk=plan.filter(p=>days.some(x=>x.s===p.date));
  $('#app').innerHTML=`<div class="row" style="justify-content:space-between;margin-bottom:10px"><button class="btn s" id="pw">→</button><b>${ws.getDate()}/${ws.getMonth()+1} – ${we.getDate()}/${we.getMonth()+1}${weekOff===0?' (השבוע)':''}</b><button class="btn s" id="nw">←</button></div>`+
- days.map(x=>`<div class="day ${x.s===todayS?'today':''}"><h4><span>יום ${DAYS[x.i]} <small>${x.d.getDate()}/${x.d.getMonth()+1}</small></span><button data-add="${x.s}">+</button></h4>${plan.filter(p=>p.date===x.s).map(p=>{const r=recipes.find(r=>r.id===p.rid);return r?`<div class="pm"><span data-open="${r.id}">${esc(r.name)} <small style="color:var(--mu)">· ${p.sv} מנות</small></span><button data-rm="${p.id}">✕</button></div>`:''}).join('')}</div>`).join('')+
+ days.map(x=>`<div class="day ${x.s===todayS?'today':''}"><h4><span>יום ${DAYS[x.i]} <small>${x.d.getDate()}/${x.d.getMonth()+1}</small></span><button data-add="${x.s}">+</button></h4>${plan.filter(p=>p.date===x.s).map(p=>{const r=recipes.find(r=>r.id===p.rid);return r?`<div class="pm"><span data-open="${r.id}">${esc(r.name)} <small style="color:var(--mu)">· ${fmt(p.sv)} ${esc(r.label||'מנות')}</small></span><button data-rm="${p.id}">✕</button></div>`:''}).join('')}</div>`).join('')+
  `<button class="btn g" id="pall" style="width:100%;margin-top:6px" ${wk.length?'':'disabled'}>🛒 הוסף את כל מצרכי השבוע לקניות</button>`;
  $('#pw').onclick=()=>{weekOff--;planV()};$('#nw').onclick=()=>{weekOff++;planV()};
  document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>pickRecipe(rid=>addPlan(b.dataset.add,rid)));
@@ -300,11 +301,13 @@ $('#n1').onclick=()=>{tab='list';view=null;render()};$('#n4').onclick=()=>{tab='
 (async()=>{await open();recipes=await all('recipes');shop=await all('shop');plan=await all('plan');
  if(!recipes.length&&!localStorage.seeded&&!localStorage.seeded2&&false){localStorage.seeded=1;const s={id:uid(),name:'שקשוקה',servings:4,time:'25 דק\'',tags:['ארוחת בוקר','דוגמה'],fav:true,photo:'',updated:Date.now(),ings:[{name:'ביצים',qty:6,unit:'יח\''},{name:'עגבניות מרוסקות',qty:800,unit:'גרם'},{name:'בצל',qty:1,unit:'יח\''},{name:'פלפל אדום',qty:1,unit:'יח\''},{name:'שום',qty:3,unit:'יח\''},{name:'פפריקה',qty:1,unit:'כפית'},{name:'שמן זית',qty:2,unit:'כף'}],steps:'מחממים שמן ומטגנים בצל ופלפל חתוכים כ-5 דקות.\nמוסיפים שום ופפריקה ומערבבים דקה.\nמוסיפים עגבניות, מלח, ומבשלים 10 דקות.\nעושים גומות, שוברים ביצים ומכסים 6 דקות עד שהחלבון מוכן.',notes:'מתכון לדוגמה, אפשר למחוק.'};await put('recipes',s);recipes=[s]}
 
- if(!localStorage.seeded2){localStorage.seeded2=1;const I=(name,qty='',unit='')=>({name,qty,unit}),H=name=>({hdr:true,name});
-  const sv={id:'seviche1',name:'סביצ׳ה',servings:4,time:'',tags:['דגים','סביצ׳ה'],fav:false,photo:'',updated:Date.now()+1,notes:'',
-  ings:[H('סלט'),I('בצל סגול קצוץ דק'),I('אבוקדו חתוך לקוביות',2,'יח\''),I('צרור גדול של כוסברה קצוצה'),I('עגבניות שרי חתוכות לקוביות',20,'יח\' (בערך)'),I('פלפל צ׳ילי קטנים (או 1 גדול) קצוץ',2,'יח\''),I('דג בלי עור, חתוך לקוביות של 1 ס״מ על 1 ס״מ (חשוב שיהיה קר)',0.5,'ק"ג'),I('שמן שומשום',2,'כף'),H('משרה'),I('לימונים (מיץ)',2,'יח\''),I('מי סוכר: כף סוכר ו-2-3 כפות מים רותחים, ממיסים את הסוכר',2,'כף'),I('סויה (5-6 כפות)',5,'כף'),I('ג׳ינג׳ר, גוש של 3 על 3 ס״מ, מגרדים פנימה')],
+ const mk=()=>{const I=(name,qty='',unit='')=>({name,qty,unit}),H=name=>({hdr:true,name});
+  const sv={id:'seviche1',name:'סביצ׳ה',servings:1,label:'אצווה (½ ק"ג סלמון)',time:'',tags:['דגים','סביצ׳ה','סלמון'],fav:false,photo:'',updated:Date.now()+1,notes:'',
+  ings:[H('סלט'),I('בצל סגול קצוץ דק'),I('אבוקדו חתוך לקוביות',2,'יח\''),I('צרור גדול של כוסברה קצוצה'),I('עגבניות שרי חתוכות לקוביות',20,'יח\' (בערך)'),I('פלפל צ׳ילי קטנים (או 1 גדול) קצוץ',2,'יח\''),I('דג סלמון בלי עור, חתוך לקוביות של 1 ס״מ על 1 ס״מ (חשוב שיהיה קר)',0.5,'ק"ג'),I('שמן שומשום',2,'כף'),H('משרה'),I('לימונים (מיץ)',2,'יח\''),I('מי סוכר: כף סוכר ו-2-3 כפות מים רותחים, ממיסים את הסוכר',2,'כף'),I('סויה (5-6 כפות)',5,'כף'),I('ג׳ינג׳ר, גוש של 3 על 3 ס״מ, מגרדים פנימה')],
   steps:'מתחילים עם הסלט: קוצצים את הבצל, האבוקדו, הכוסברה, עגבניות השרי והצ׳ילי.\nחותכים את הדג לקוביות של 1 ס״מ על 1 ס״מ (חשוב שהדג יהיה קר כדי שיחתך כמו שצריך). הדג נכנס למשרה.\nמכינים את המשרה: מיץ משני לימונים, 2 כפות מי סוכר (כף סוכר ו-2-3 כפות מים רותחים, ממיסים את הסוכר), 5-6 כפות סויה.\nמכניסים את הדג פנימה.\nמגרדים גוש של 3 על 3 ס״מ ג׳ינג׳ר פנימה.\nמערבבים 2-3 דקות, מדי פעם.\nמערבבים את הסלט עם המשרה והדג ומוסיפים 2 כפות שמן שומשום.\nמערבבים טוב.'};
-  await put('recipes',sv);recipes=await all('recipes')}
+  return sv};
+ if(!localStorage.seeded2){localStorage.seeded2=1;localStorage.seeded3=1;await put('recipes',mk());recipes=await all('recipes')}
+ else if(!localStorage.seeded3){localStorage.seeded3=1;const o=recipes.find(r=>r.id==='seviche1');if(o&&!o.label&&o.ings.length===13)await put('recipes',mk());recipes=await all('recipes')}
  render();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js')})();
 </script>
 </body>
