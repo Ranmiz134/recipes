@@ -124,7 +124,7 @@ const real=r=>(r.ings||[]).filter(i=>!i.hdr);
 // ---------- quantities ----------
 function fmt(n){if(n===''||n==null||isNaN(n))return '';n=Math.round(n*100)/100;const fr={0.25:'¼',0.5:'½',0.75:'¾',0.33:'⅓',0.67:'⅔'};const w=Math.floor(n),f=Math.round((n-w)*100)/100;if(f&&fr[f])return (w?w+' ':'')+fr[f];return String(n)}
 function pq(s){s=String(s).trim().replace('¼','.25').replace('½','.5').replace('¾','.75');if(/^\d+\s+\d+\/\d+$/.test(s)){const[a,b]=s.split(/\s+/);const[x,y]=b.split('/');return +a+x/y}if(/^\d+\/\d+$/.test(s)){const[x,y]=s.split('/');return x/y}const n=parseFloat(s.replace(',','.'));return isNaN(n)?'':n}
-function parseIng(l){l=String(l).trim().replace(/^[-•*]\s*/,'');if(!l)return null;if(/:$/.test(l))return{hdr:true,name:l.replace(/:$/,'')};const m=l.match(/^([\d.,\/¼½¾]+(?:\s+\d+\/\d+)?)\s*(גרם|ק"ג|קג|מ"ל|מל|ליטר|כוסות|כוס|כפות|כף|כפיות|כפית|יח'|יחידות|יחידה|חבילות|חבילה|g|kg|ml|cups?|tbsp|tsp)?\s*(?:של\s+|of\s+)?(.+)$/i);if(m){const u={'קג':'ק"ג','מל':'מ"ל','כוסות':'כוס','כפות':'כף','כפיות':'כפית','יחידות':'יח\'','יחידה':'יח\'','חבילות':'חבילה',g:'גרם',kg:'ק"ג',ml:'מ"ל',cup:'כוס',cups:'כוס',tbsp:'כף',tsp:'כפית'}[(m[2]||'').toLowerCase()]||m[2]||'';return{name:m[3],qty:pq(m[1]),unit:u}}return{name:l,qty:'',unit:''}}
+function parseIng(l){l=String(l).trim().replace(/^[-•*]\s*/,'').replace(/^(\d+)\s+וחצי\b/,'$1.5').replace(/^(\d+)\s+ורבע\b/,'$1.25').replace(/^חצי\b/,'0.5').replace(/^רבע\b/,'0.25').replace(/^שליש\b/,'0.33').replace(/^שלושת רבעי\b/,'0.75');if(!l)return null;if(/:$/.test(l))return{hdr:true,name:l.replace(/:$/,'')};const m=l.match(/^([\d.,\/¼½¾]+(?:\s+\d+\/\d+)?)\s*(גרם|ק"ג|קג|מ"ל|מל|ליטר|כוסות|כוס|כפות|כף|כפיות|כפית|יח'|יחידות|יחידה|חבילות|חבילה|g|kg|ml|cups?|tbsp|tsp)?\s*(?:של\s+|of\s+)?(.+)$/i);if(m){const u={'קג':'ק"ג','מל':'מ"ל','כוסות':'כוס','כפות':'כף','כפיות':'כפית','יחידות':'יח\'','יחידה':'יח\'','חבילות':'חבילה',g:'גרם',kg:'ק"ג',ml:'מ"ל',cup:'כוס',cups:'כוס',tbsp:'כף',tsp:'כפית'}[(m[2]||'').toLowerCase()]||m[2]||'';return{name:m[3],qty:pq(m[1]),unit:u}}return{name:l,qty:'',unit:''}}
 // ---------- image ----------
 function shrink(file){return new Promise(res=>{const im=new Image();im.onload=()=>{const m=900,k=Math.min(1,m/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.78))};im.src=URL.createObjectURL(file)})}
 // ---------- render ----------
@@ -143,9 +143,8 @@ function listV(){
  const tags=['הכל','⭐ מועדפים',...new Set(recipes.flatMap(r=>r.tags||[]))];
  let rs=recipes.filter(r=>{if(filter==='⭐ מועדפים'&&!r.fav)return false;if(filter!=='הכל'&&filter!=='⭐ מועדפים'&&!(r.tags||[]).includes(filter))return false;if(q){const h=(r.name+' '+(r.ings||[]).map(i=>i.name).join(' ')+' '+(r.tags||[]).join(' ')).toLowerCase();return h.includes(q.toLowerCase())}return true});
  rs.sort((a,b)=>b.updated-a.updated);
- $('#app').innerHTML=`<div class="sec" style="margin:0 0 12px;background:var(--o2)"><h3 style="margin:0 0 6px">🔗 ייבוא מתכון מקישור</h3><div class="row"><input id="iu" inputmode="url" placeholder="הדבק כאן קישור לדף מתכון…" style="flex:1"><button class="btn" id="imp">ייבא</button></div><div style="font-size:12px;color:var(--mu);margin-top:6px">הדבק קישור לדף מתכון באתר, והאפליקציה תמלא את המצרכים, ההכנה והתמונה. תוכל לבדוק ולתקן לפני שמירה.</div></div><input class="search" id="q" placeholder="חיפוש לפי שם, מצרך או תגית…" value="${esc(q)}"><div class="chips">${tags.map(t=>`<button class="chip ${t===filter?'on':''}" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>`+
+ $('#app').innerHTML=`<input class="search" id="q" placeholder="חיפוש לפי שם, מצרך או תגית…" value="${esc(q)}"><div class="chips">${tags.map(t=>`<button class="chip ${t===filter?'on':''}" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>`+
  (rs.length?`<div class="grid">${rs.map(r=>`<div class="rc" data-id="${r.id}"><div class="ph" style="${r.photo?`background-image:url(${r.photo})`:''}">${r.photo?'':'🍽️'}</div><span class="fav ${r.fav?'on':''}" data-f="${r.id}">${r.fav?'★':'☆'}</span><div class="t">${esc(r.name)}</div><div class="m">${real(r).length} מצרכים${r.time?' · '+esc(r.time):''}</div></div>`).join('')}</div>`:`<div class="empty">${recipes.length?'לא נמצאו מתכונים':'עדיין אין מתכונים 🍳<br>לחץ על ＋ כדי להוסיף את הראשון'}</div>`);
- $('#imp').onclick=()=>importLink($('#iu').value);$('#iu').onkeydown=e=>{if(e.key==='Enter')importLink($('#iu').value)};
  $('#q').oninput=e=>{q=e.target.value;const p=e.target.selectionStart;listV();const n=$('#q');n.focus();n.setSelectionRange(p,p)};
  document.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{filter=c.dataset.t;listV()});
  document.querySelectorAll('.rc').forEach(c=>c.onclick=e=>{if(e.target.dataset.f){const r=recipes.find(x=>x.id===e.target.dataset.f);r.fav=!r.fav;put('recipes',r);listV();return}view={t:'show',id:c.dataset.id};render()});
@@ -217,8 +216,9 @@ function shopV(){
 }
 function moreV(){
  setHead('⚙️ עוד',false,null);
- $('#app').innerHTML=`<div class="sec"><h3>גיבוי</h3><p style="color:var(--mu);font-size:14px;line-height:1.5">המתכונים נשמרים על המכשיר הזה בלבד. כדי להעביר למכשיר אחר או לגבות, ייצא קובץ וייבא אותו שם.</p><div class="row"><button class="btn s" id="ex" style="flex:1">⬇️ ייצוא</button><label class="btn s" style="margin:0;flex:1;text-align:center">⬆️ ייבוא<input id="im" type="file" accept=".json" style="display:none"></label></div></div>
- <div class="sec"><h3>${recipes.length} מתכונים · ${shop.length} פריטים ברשימה</h3><div style="color:var(--mu);font-size:13px">גרסה 2026-12-06.4</div></div>`;
+ $('#app').innerHTML=`<div class="sec" style="background:var(--o2)"><h3 style="margin:0 0 6px">🔗 ייבוא מתכון מקישור</h3><div class="row"><input id="iu" inputmode="url" placeholder="הדבק כאן קישור לדף מתכון…" style="flex:1"><button class="btn" id="imp">ייבא</button></div><div id="ist" style="font-size:13px;margin-top:6px;min-height:18px;color:var(--o)"></div><div style="font-size:12px;color:var(--mu);margin-top:4px">הדבק קישור לדף מתכון באתר. האפליקציה תמלא מצרכים, הכנה ותמונה, ותוכל לבדוק ולתקן לפני שמירה. עובד גם באתרים ישראליים.</div></div><div class="sec"><h3>גיבוי</h3><p style="color:var(--mu);font-size:14px;line-height:1.5">המתכונים נשמרים על המכשיר הזה בלבד. כדי להעביר למכשיר אחר או לגבות, ייצא קובץ וייבא אותו שם.</p><div class="row"><button class="btn s" id="ex" style="flex:1">⬇️ ייצוא</button><label class="btn s" style="margin:0;flex:1;text-align:center">⬆️ ייבוא<input id="im" type="file" accept=".json" style="display:none"></label></div></div>
+ <div class="sec"><h3>${recipes.length} מתכונים · ${shop.length} פריטים ברשימה</h3><div style="color:var(--mu);font-size:13px">גרסה 2026-12-06.5</div></div>`;
+ $('#imp').onclick=()=>importLink($('#iu').value);$('#iu').onkeydown=e=>{if(e.key==='Enter')importLink($('#iu').value)};
  $('#ex').onclick=()=>{const b=new Blob([JSON.stringify({recipes,shop,plan})],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='recipes-backup.json';a.click()};
  $('#im').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());for(const r of j.recipes||[])await put('recipes',r);for(const s of j.shop||[])await put('shop',s);for(const p of j.plan||[])await put('plan',p);recipes=await all('recipes');shop=await all('shop');plan=await all('plan');toast('יובא');render()}catch{toast('קובץ לא תקין')}};
 }
@@ -293,20 +293,45 @@ function flat(x){return Array.isArray(x)?x.flatMap(flat):x&&x['@graph']?flat(x['
 function findRecipe(doc){for(const s of doc.querySelectorAll('script[type="application/ld+json"]')){try{for(const n of flat(JSON.parse(s.textContent))){if(n&&(n['@type']==='Recipe'||(Array.isArray(n['@type'])&&n['@type'].includes('Recipe'))))return n}}catch{}}return null}
 function steps(x){if(!x)return[];if(typeof x==='string')return x.split(/\n+/);return flat(x).flatMap(s=>typeof s==='string'?[s]:s.itemListElement?steps(s.itemListElement):[s.text||s.name||''])}
 function decode(s){const t=document.createElement('textarea');t.innerHTML=s||'';return t.value}
+function blockText(doc){doc.querySelectorAll('script,style,noscript,nav,footer,header,aside,form').forEach(x=>x.remove());doc.querySelectorAll('br').forEach(b=>b.replaceWith('\n'));doc.querySelectorAll('p,li,div,h1,h2,h3,h4,h5,h6,tr,section,article,ul,ol').forEach(x=>{x.appendChild(doc.createTextNode('\n'))});return (doc.body?doc.body.textContent:'').replace(/\u00a0/g,' ').split('\n').map(s=>s.replace(/\s+/g,' ').trim()).filter(Boolean)}
+function textFallback(doc){
+ const L=blockText(doc);const find=(re,from=0)=>{for(let i=from;i<L.length;i++)if(re.test(L[i])&&L[i].length<40)return i;return -1};
+ const ih=find(/^(המרכיבים|מרכיבים|מצרכים|החומרים|חומרים|רכיבים)\b/);if(ih<0)return null;
+ let sh=find(/^(אופן (ה)?הכנה|ההכנה|הכנה|אופן הכנה)\b/,ih+1);
+ const stopRe=/^(טיפים|הערות|מתכונים נוספים|מתכונים דומים|עוד מתכונים|שתפו|פרסומת|תגובות|טבלת המרות|הצטרפו|כתבות)/;
+ let ing=L.slice(ih+1,sh>0?sh:ih+25).filter(x=>x.length<110&&!/^(טבלת המרות|פרסומת)/.test(x));
+ let st=[];if(sh>0){let cur=null;for(let i=sh+1;i<L.length;i++){const x=L[i];if(stopRe.test(x)&&x.length<60)break;if(/^\d{1,2}$/.test(x)){cur='';continue}const m=x.match(/^0?\d{1,2}[.)]?\s+(.+)/);if(cur===''){st.push(x);cur=null}else if(m&&m[1].length>8)st.push(m[1]);else if(x.length>25)st.push(x);if(st.length>30)break}}
+ const title=(doc.querySelector('h1')?.textContent||doc.title||'').trim();
+ if(!ing.length)return null;return{ing,st,title}
+}
+async function fetchPage(url,st){
+ const ps=['https://api.allorigins.win/raw?url=','https://api.codetabs.com/v1/proxy?quest=','https://thingproxy.freeboard.io/fetch/'];
+ for(let i=0;i<ps.length;i++){try{st('טוען את הדף… ('+(i+1)+'/'+ps.length+')');const ac=new AbortController();const to=setTimeout(()=>ac.abort(),25000);const r=await fetch(ps[i]+(i===1?url:encodeURIComponent(url)),{signal:ac.signal});clearTimeout(to);if(r.ok){const t=await r.text();if(t.length>2000)return t}}catch{}}
+ return null}
 async function importLink(url){
- if(!url||!/^https?:\/\//.test(url.trim())){toast('הדבק קישור שמתחיל ב-http');return}
- toast('מייבא…');
- let html=null;
- for(const p of ['https://api.allorigins.win/raw?url=','https://corsproxy.io/?']){try{const r=await fetch(p+encodeURIComponent(url.trim()));if(r.ok){html=await r.text();if(html.includes('ld+json'))break}}catch{}}
- if(!html){toast('לא הצלחתי לטעון את הדף');return}
+ const st=m=>{const e=document.querySelector('#ist');if(e)e.textContent=m;else toast(m)};
+ url=(url||'').trim();
+ if(!/^https?:\/\//.test(url)){st('הדבק קישור שמתחיל ב-http');return}
+ const html=await fetchPage(url,st);
+ if(!html){st('לא הצלחתי לטעון את הדף (האתר חוסם או איטי). נסה שוב עוד רגע');return}
+ st('קורא את המתכון…');
  const doc=new DOMParser().parseFromString(html,'text/html');const n=findRecipe(doc);
- if(!n){toast('לא נמצא מתכון בדף. אפשר להוסיף ידנית או להדביק מצרכים');return}
- const img=Array.isArray(n.image)?n.image[0]:n.image;let iu=typeof img==='string'?img:img&&(img.url||img.contentUrl);if(!iu){const og=doc.querySelector('meta[property="og:image"],meta[name="twitter:image"]');iu=og&&og.content}if(iu)try{iu=new URL(iu,url.trim()).href}catch{}
- const y=parseInt(String(Array.isArray(n.recipeYield)?n.recipeYield[0]:n.recipeYield||'').replace(/\D+/g,' ').trim())||4;
- const kw=(typeof n.keywords==='string'?n.keywords.split(','):Array.isArray(n.keywords)?n.keywords:[]).map(s=>decode(s).trim()).filter(Boolean).slice(0,4);
- const d={id:uid(),name:decode(n.name||''),servings:y,ings:(n.recipeIngredient||[]).map(s=>parseIng(decode(s))).filter(Boolean),steps:steps(n.recipeInstructions).map(s=>decode(s).replace(/\s+/g,' ').trim()).filter(Boolean).join('\n'),tags:kw,time:isoMin(n.totalTime||n.cookTime),notes:'מקור: '+url.trim(),photo:'',fav:false};
- if(iu)d.photo=await fetchPhoto(iu);
- view={t:'edit',id:null,draft:d};render();toast('נטען. בדוק ושמור');
+ let d;
+ const img=n&&(Array.isArray(n.image)?n.image[0]:n.image);let iu=typeof img==='string'?img:img&&(img.url||img.contentUrl);
+ if(!iu){const og=doc.querySelector('meta[property="og:image"],meta[name="twitter:image"]');iu=og&&og.content}if(iu)try{iu=new URL(iu,url).href}catch{}
+ if(n&&(n.recipeIngredient||[]).length){
+  const y=parseInt(String(Array.isArray(n.recipeYield)?n.recipeYield[0]:n.recipeYield||'').replace(/\D+/g,' ').trim())||4;
+  const kw=(typeof n.keywords==='string'?n.keywords.split(','):Array.isArray(n.keywords)?n.keywords:[]).map(s=>decode(s).trim()).filter(Boolean).slice(0,4);
+  let stp=steps(n.recipeInstructions).map(s=>decode(s).replace(/\s+/g,' ').trim()).filter(Boolean);
+  if(!stp.length){const f=textFallback(new DOMParser().parseFromString(html,'text/html'));if(f)stp=f.st}
+  d={id:uid(),name:decode(n.name||''),servings:y,ings:n.recipeIngredient.map(s=>parseIng(decode(s))).filter(Boolean),steps:stp.join('\n'),tags:kw,time:isoMin(n.totalTime||n.cookTime),notes:'מקור: '+url,photo:'',fav:false};
+ }else{
+  const f=textFallback(doc);
+  if(!f){st('לא מצאתי מתכון בדף הזה. אפשר להוסיף ידנית (＋) או להדביק מצרכים');return}
+  d={id:uid(),name:f.title,servings:4,ings:f.ing.map(parseIng).filter(Boolean),steps:f.st.join('\n'),tags:[],time:'',notes:'מקור: '+url+' (נקרא מטקסט הדף, כדאי לבדוק)',photo:'',fav:false};
+ }
+ if(iu){st('מוריד תמונה…');d.photo=await fetchPhoto(iu)}
+ st('');view={t:'edit',id:null,draft:d};render();toast('נטען. בדוק ושמור');
 }
 $('#back').onclick=()=>{view=null;render()};
 $('#fab').onclick=()=>{view={t:'edit',id:null};render()};
